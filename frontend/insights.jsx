@@ -39,7 +39,6 @@ import {
   date,
   unique,
 } from "./shared";
-import { Table } from "./directory";
 import { CandidateTable } from "./people";
 const colors = [
   "#9485ff",
@@ -276,22 +275,31 @@ function Distributions({ people }) {
     </div>
   );
 }
+import {guest} from "./visitor";
+import publicSummary from "./summary.json";
 export function Overview() {
+  const [showSummary, toggle] = useState(false);
   const {
-    data: { people, jobs, stats: s, summary },
+    data: { people, jobs, stats },
     go,
   } = useApp();
+  const summary = guest && showSummary ? publicSummary : null;
+  const s = summary ? summary.stats : stats;
   return (
     <>
       <Heading
         title="Welcome to Role Finder AI"
         sub="Discover and verify decision-makers across companies using AI-powered research."
       >
+        {guest && <button className="btn" onClick={() => toggle(!showSummary)}>
+          {summary ? "My tab’s statistics" : "Public summary"}
+        </button>}
         <button className="btn primary" onClick={() => go(1)}>
           <Plus />
           Find People
         </button>
       </Heading>
+      {summary && <p>Public research summary through {summary.asOf}. Individual records stay private.</p>}
       <div className="metrics">
         {[
           [Building2, "Total companies", s.total_companies],
@@ -313,38 +321,23 @@ export function Overview() {
         <Status people={people} summary={summary} />
       </div>
       <Panel
-        title="Recent discoveries"
-        sub={summary && "Only selected profiles are public. Totals include private research."}
+        title={guest ? "Recent discoveries in this tab" : "Recent discoveries"}
         action={
           <button className="textlink" onClick={() => go(3)}>
             View all results <ArrowRight />
           </button>
         }
       >
-        {summary ? <Table rows={people.slice(0, 5)} /> : <CandidateTable
+        <CandidateTable
           compact
           rows={[...people]
             .sort((a, b) => b.checked_date.localeCompare(a.checked_date))
             .slice(0, 5)}
-        />}
+        />
       </Panel>
       {!summary && <Distributions people={people} />}
     </>
   );
-}
-export function PublicAnalytics() {
-  const { data: { summary, jobs, people } } = useApp();
-  return <>
-    <Heading title="Analytics" sub={"Research summary through " + summary.asOf + " UTC"} />
-    <div className="wide">
-      <History jobs={jobs} summary={summary} />
-      <Status people={people} summary={summary} />
-    </div>
-    <div className="grid2">
-      <Bars title="Published profiles by company" rows={count(people, "company_name")} />
-      <Bars title="Published profiles by title" rows={count(people, "actual_title")} />
-    </div>
-  </>;
 }
 export function Analytics() {
   const { data } = useApp(),

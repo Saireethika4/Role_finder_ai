@@ -29,12 +29,14 @@ import {
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/manrope/index.css";
 import "./styles.css";
-import { Overview, Analytics, Companies, PublicAnalytics } from "./insights";
+import { Overview, Analytics, Companies } from "./insights";
 import { Find, Monitor, Settings, Connections } from "./workspace";
 import { Results, Reviews } from "./people";
 import { request, Context, label, Empty } from "./shared";
 
-import { publicMode, initialDirectory, publicViews, loadDirectory } from "./directory";
+import { WorkspaceConnection, disconnect } from "./directory";
+import { hosted, owner, guest } from "./visitor";
+const workspace = owner ? "Private workspace" : guest ? "Visitor workspace" : "Local workspace";
 const pages = [
   "Overview",
   "Find People",
@@ -57,7 +59,7 @@ const icons = [
   Blocks,
   Settings2,
 ];
-const views = publicMode ? [Overview, ...publicViews(PublicAnalytics)] : [
+const views = [
   Overview,
   Find,
   Monitor,
@@ -65,7 +67,7 @@ const views = publicMode ? [Overview, ...publicViews(PublicAnalytics)] : [
   Reviews,
   Companies,
   Analytics,
-  Connections,
+  hosted ? WorkspaceConnection : Connections,
   Settings,
 ];
 const pageFromURL = () =>
@@ -77,7 +79,7 @@ const pageFromURL = () =>
   );
 function App() {
   const [page, setPage] = useState(pageFromURL),
-    [data, setData] = useState(publicMode ? initialDirectory : null),
+    [data, setData] = useState(null),
     [run, setRun] = useState({ stage: "Idle", tasks: [], log: [] }),
     [services, setServices] = useState(null);
   const [theme, themeSet] = useState(localStorage.theme || "dark"),
@@ -118,7 +120,7 @@ function App() {
   }
   async function refresh() {
     try {
-      setData(publicMode ? await loadDirectory() : await request("/results"));
+      setData(await request("/results"));
       O(true);
     } catch (e) {
       O(false);
@@ -133,7 +135,7 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!publicMode && page !== 7) probes();
+    if (page !== 7) probes();
     function hash() {
       setPage(pageFromURL());
       pop("");
@@ -156,7 +158,6 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (publicMode) return;
     let live = true,
       timeout;
     async function poll() {
@@ -185,13 +186,13 @@ function App() {
     };
   }, [page]);
   useEffect(() => {
-    if (publicMode) return;
     if (page === 7) probes();
     refresh();
     const id = setInterval(refresh, 1000 * (defaults.refresh || 30));
     return () => clearInterval(id);
   }, [page, defaults.refresh]);
-  useEffect(() => { if (publicMode) refresh(); }, []);
+
+  useEffect(() => { if (!run.running && run.done) refresh(); }, [run.running, run.done]);
   const View = views[page],
     pending = data?.stats.pending_reviews || 0,
     errors = data?.jobs.filter((j) => j.status === "error").length || 0;
@@ -303,7 +304,7 @@ function App() {
             <span>
               Zero-cost mode
               <small>
-                {publicMode ? "Published data" : !services
+                {guest ? "Browser searches" : !services
                   ? "Checking providers"
                   : services.offline
                     ? "Offline"
@@ -317,7 +318,7 @@ function App() {
           <button className="profile" onClick={() => go(8)}>
             <div className="avatar">LW</div>
             <span>
-              {publicMode ? "Public dashboard" : "Local workspace"}<small>{publicMode ? "Read only" : "Personal account"}</small>
+              {workspace}<small>{guest ? "This tab only" : "Personal account"}</small>
             </span>
             <ChevronsUpDown size={16} />
           </button>
@@ -372,7 +373,7 @@ function App() {
             </div>
             <button className="connect" onClick={() => go(7)}>
               <i className={"dot " + (!online ? "bad" : "")} />
-              {online ? "API connected" : publicMode ? "Check API" : "Reconnecting"}
+              {guest ? "Visitor mode" : online ? "API connected" : "Reconnecting"}
             </button>
             <button
               className="icon"
@@ -416,24 +417,32 @@ function App() {
             )}
             {popup === "user" && (
               <div className="popup right">
-                <h3>{publicMode ? "Public dashboard" : "Local workspace"}</h3>
+                <h3>{workspace}</h3>
                 <button onClick={() => go(8)}>
                   Preferences
                   <Settings2 />
                 </button>
-                {!publicMode && <a href="/docs" target="_blank" rel="noreferrer">
+                {!hosted && <a href="/docs" target="_blank" rel="noreferrer">
                   API documentation <ArrowUpRight />
                 </a>}
               </div>
             )}
           </header>
           <main>
+            {guest && page===0 && <div className="notice row">
+              Your searches and reviews stay in this tab.
+              <button className="textlink" onClick={()=>go(7)}>Owner access</button>
+            </div>}
+            {owner && <div className="notice row">Private workspace on this PC
+              <button className="textlink" onClick={disconnect}>Disconnect owner</button>
+            </div>}
             {data ? (
               <View key={page + "-" + filter} />
             ) : online ? (
               <div className="skeleton" />
             ) : (
-              <Empty title="Connecting to the local API">
+              <Empty title={owner ? "Check your private PC connection" : "Connecting to workspace"}>
+                {owner && <button className="btn" onClick={disconnect}>Disconnect owner</button>}
                 <button className="btn" onClick={refresh}>
                   Retry
                 </button>

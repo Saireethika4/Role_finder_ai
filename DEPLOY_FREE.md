@@ -1,14 +1,14 @@
 # Role Finder AI | Manual public deployment with a ₹0 limit
 
-This is a personal, non-commercial publishing option. The React build uses the existing dashboard styles and shared components. Its FastAPI service uses the existing role synonyms and searches up to 50 published matches at a time. The public service has no scraping, remote AI, credential vault, edits, bulk export, or agent jobs. Keep using start.bat for the full local workflow. Your local SQLite records stay on your PC.
+## Two workspaces on one site
 
-## Updating the existing public dashboard
+Deploy the new frontend manually from main on the existing Vercel Hobby project. Keep the same Render URL. No Render or database changes are required.
 
-The public build uses the original React overview. Its cards, review totals and charts come from frontend/summary.json, a dated snapshot of counts without profile details. To refresh it, run the local app, run `python deploy/snapshot.py`, review the JSON, commit it and manually deploy the latest main branch on Vercel. No Render changes are needed for this dashboard.
+**Owner on this PC** — Start the local application using start.bat if it is not running. Double-click owner.bat. On https://rolefinderai-frontend.vercel.app/ click Owner access. Enter the temporary code printed in the command window and allow local network access for this site. Keep both programs running. The browser talks to 127.0.0.1:8503, which forwards only dashboard, agent, review and export actions to the local app. Credentials must still be managed locally. Only use the code on this trusted deployment. Disconnect owner before leaving the browser and close the code window. Stop and restart owner.bat to invalidate a code. The adapter accepts only the production origin. No preview URLs.
 
-The public directory reads Supabase when the page opens. To select profiles, run `python deploy/select_profiles.py` locally. Check each listed name, employer, title and source in the local dashboard and confirm you have permission to share them. Run the command again with only chosen numeric IDs separated by spaces. Review the generated SQL and run it yourself in Supabase SQL Editor. The script never uploads data. Do not commit this SQL. Hide a profile by changing published to false in Supabase.
+**Visitor** — Start with Find People and enter a company and role. Start Agent checks published Supabase rows and English Wikipedia biographies. The browser sends terms to those services. A biography mentioning both terms is a lead for manual review, never proof of current employment. Coverage is narrower than local SearXNG. Wikipedia excerpts link to their original pages and are provided under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/). Keep the tab open. Results and reviews use session storage. Download CSV before closing. Separate users get separate workspaces. Use API & Integrations to load published profiles or clear the tab. Public summary shows aggregated statistics from frontend/summary.json only.
 
-The public Agent Monitor shows historical counts. Reviews, local search jobs, credentials, and private Excel exports remain on the local app. Public Find People searches published rows only.
+To select profiles, run `python deploy/select_profiles.py` locally. Check each listed name, employer, title and source in the local dashboard and confirm you have permission to share them. Run the command again with only chosen numeric IDs separated by spaces. Review the generated SQL and run it yourself in Supabase SQL Editor. The script never uploads data. Do not commit this SQL. Hide a profile by changing published to false in Supabase.
 
 ## 1. Check eligibility before creating resources
 
@@ -82,13 +82,13 @@ values ('Demo Person', 'Example Studio', 'Chief Technology Officer', true);
 
 ## 6. Verify and maintain
 
-Open the production URL in a private browser and search CTO. The fictional row should appear if inserted. Try an unrelated company and expect no matches. Check that /credentials and /agent/start are absent on Render. To hide the demo run this in Supabase.
+Open the production URL in a private browser. Run Find People for Example Studio and CTO. The fictional row should appear if inserted. Try an unrelated company and expect no matches. Check that /credentials and /agent/start are absent on Render. To hide the demo run this in Supabase.
 
 ~~~sql
 update role_finder.directory set published = false
 where name = 'Demo Person' and company_name = 'Example Studio';
 ~~~
 
-Use SQL Editor or the table editor to add only records you have permission to publish. Rows default to unpublished. Explicitly set published to true for selected rows. Never upload the full local database. A blank search lists the latest published profiles.
+Use SQL Editor or the table editor to add only records you have permission to publish. Rows default to unpublished. Explicitly set published to true for selected rows. Never upload the full local database. API & Integrations can load the latest 50 published profiles.
 
 Monitor usage on all four dashboards. Render Free sleeps after 15 idle minutes and can take a minute to resume. Free resources can pause, reject requests or exhaust quotas. Keep independent backups of the directory. Wait for quota resets or resume a paused Free project manually. Do not upgrade, add payment details or set up keep-alive requests. For future changes use manual deployments. Recheck all four plans before each release.

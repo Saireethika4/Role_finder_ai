@@ -2,8 +2,10 @@ import React, { createContext, useContext } from "react";
 import { Inbox, X, ExternalLink } from "lucide-react";
 export const Context = createContext(null),
   useApp = () => useContext(Context);
+import {guest,owner,visitorRequest,ownerFetch} from "./visitor";
 export async function request(path, body) {
-  const res = await fetch(
+  if (guest) return visitorRequest(path,body);
+  const res = owner ? await ownerFetch(path, body) : await fetch(
     path,
     body === undefined
       ? {}

@@ -29,6 +29,8 @@ import {
   unique,
 } from "./shared";
 
+import {hosted} from "./visitor";
+import {DownloadResults} from "./directory";
 function Identity({ p }) {
   return (
     <div className="row identity">
@@ -232,10 +234,10 @@ export function Results() {
           " company-role searches."
         }
       >
-        <a className="btn primary" href="/export.xlsx" download>
+        {hosted ? <DownloadResults /> : <a className="btn primary" href="/export.xlsx" download>
           <Download />
           Export all to Excel
-        </a>
+        </a>}
       </Heading>
       <div className="panel filters">
         <label>

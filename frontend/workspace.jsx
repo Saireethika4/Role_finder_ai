@@ -35,6 +35,7 @@ import {
   Modal,
   label,
 } from "./shared";
+import {guest} from "./visitor";
 const names = {
   gemini: "Google Gemini",
   groq: "Groq",
@@ -141,6 +142,9 @@ function Tags({ company, values, set, draft, type, suggestions }) {
 }
 function Config({ config, set }) {
   const { services } = useApp();
+  if (guest) return <Panel title="Visitor search" sub="Up to 10 company and role combinations. Searches use Wikipedia biographies and published profiles. Check current roles before approving.">
+    <p>Search terms go to both sources. Keep this tab open while searching. Results are stored only in this tab.</p>
+  </Panel>;
   const update = (k) => (v) => set({ ...config, [k]: v });
   const opts = (type) =>
     Object.entries(names)

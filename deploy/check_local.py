@@ -81,24 +81,34 @@ def run():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="msedge", headless=True)
             page = browser.new_page(viewport={"width": 390, "height": 844})
-            import json
-            total = json.loads(Path("frontend/summary.json").read_text())["stats"]["identified_people"]
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
+            page.route("https://en.wikipedia.org/**", lambda route: route.fulfill(
+                headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Api-User-Agent"},
+                json={"query": {"pages": {"1": {"title": "Sample Candidate", "pageid": 1,
+                       "extract": "Sample Candidate was chief technology officer of Example."}}}}))
             page.goto(origin)
             page.get_by_role("heading", name="Welcome to Role Finder AI").wait_for()
-            assert page.locator(".metrics").get_by_text(str(total), exact=True).count() >= 1
-            page.get_by_text("Demo Person").wait_for(timeout=10000)
-            assert not page.get_by_text("Private Person").count()
             page.get_by_role("button", name="Find People", exact=True).last.click()
-            page.get_by_label("Role", exact=True).fill("CTO")
-            page.get_by_role("button", name="Search", exact=True).click()
-            page.get_by_text("Demo Person").wait_for(timeout=10000)
-            assert page.locator("tbody tr").count() == 1
-            page.get_by_label("Company", exact=True).fill("No match")
-            page.get_by_role("button", name="Search", exact=True).click()
-            page.get_by_text("No matching profiles").wait_for(timeout=10000)
+            page.get_by_label("company", exact=True).fill("Example")
+            page.get_by_label("role", exact=True).fill("CTO")
+            page.get_by_role("button", name="Start Agent").click()
+            page.locator("main .badge").filter(has_text="Completed").wait_for(timeout=12000)
             page.set_viewport_size({"width": 1900, "height": 945})
+            page.locator("nav button[title='Search Results']").click()
+            page.get_by_text("Demo Person", exact=True).first.wait_for(timeout=5000)
+            page.get_by_text("Sample Candidate", exact=True).first.wait_for(timeout=5000)
+            assert not page.get_by_text("Private Person").count()
+            page.locator("nav button[title='Review Queue']").click()
+            page.get_by_role("button", name="Approve", exact=True).click()
+            page.get_by_text("All caught up").wait_for(timeout=4000)
+            page.reload()
+            page.get_by_text("All caught up").wait_for(timeout=4000)
+            other = browser.new_page()
+            other.goto(origin + "/#search-results")
+            other.get_by_text("No matching people").wait_for(timeout=4000)
+            assert not other.get_by_text("Sample Candidate").count()
+            other.close()
             for title in ["Agent Monitor", "Search Results", "Review Queue", "Companies",
                           "Analytics", "API & Integrations", "Settings", "Overview"]:
                 page.locator("nav button[title='" + title + "']").click()
@@ -116,6 +126,14 @@ def run():
             assert "access-control-allow-origin" not in resp.headers
             assert len(resp.json()) == 1
             browser.close()
+        from fastapi.testclient import TestClient
+        sys.path.insert(0, str(root))
+        import connect_owner as adapter
+        client = TestClient(adapter.app, base_url="http://127.0.0.1:8503")
+        assert client.get("/results", headers={"origin": adapter.ORIGIN}).status_code == 403
+        auth = {"Authorization": "Bearer " + adapter.TOKEN}
+        assert client.get("/results", headers={**auth, "origin":"https://other.example"}).status_code == 403
+        assert client.post("/credentials/test", headers={**auth, "origin":adapter.ORIGIN}).status_code == 404
         print("PASS: PostgreSQL, React, search, visibility, CORS and disabled writes")
     finally:
         for server in servers:
