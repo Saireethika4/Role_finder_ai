@@ -1,0 +1,56 @@
+# SearXNG settings for Role Finder AI
+# This file is mounted into the SearXNG container.
+# JSON search output is enabled so the Python client can parse results.
+
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "Role Finder SearXNG"
+
+search:
+  formats: [html, json]
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "en"
+
+server:
+  secret_key: "change_me_in_production_use_a_long_random_string"
+  bind_address: "0.0.0.0"
+  port: 8080
+  base_url: "http://localhost:8080/"
+  image_proxy: false
+
+ui:
+  static_use_hash: false
+  default_locale: "en"
+  query_in_title: true
+  infinite_scroll: false
+  center_alignment: false
+  default_theme: simple
+
+# Allow JSON format output (required by search_manager.py)
+outgoing:
+  request_timeout: 10.0
+  useragent_suffix: ""
+  pool_connections: 100
+  pool_maxsize: 20
+
+engines:
+  - name: google
+    engine: google
+    shortcut: g
+    use_mobile_ui: false
+
+  - name: bing
+    engine: bing
+    shortcut: b
+
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: ddg
+
+  - name: wikipedia
+    engine: wikipedia
+    shortcut: wp
+    base_url: "https://en.wikipedia.org/"
