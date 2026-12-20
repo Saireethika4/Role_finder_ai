@@ -2,6 +2,14 @@
 
 This is a personal, non-commercial publishing option. The React build uses the existing dashboard styles and shared components. Its FastAPI service uses the existing role synonyms and searches up to 50 published matches at a time. The public service has no scraping, remote AI, credential vault, edits, bulk export, or agent jobs. Keep using start.bat for the full local workflow. Your local SQLite records stay on your PC.
 
+## Updating the existing public dashboard
+
+The public build uses the original React overview. Its cards, review totals and charts come from frontend/summary.json, a dated snapshot of counts without profile details. To refresh it, run the local app, run `python deploy/snapshot.py`, review the JSON, commit it and manually deploy the latest main branch on Vercel. No Render changes are needed for this dashboard.
+
+The public directory reads Supabase when the page opens. To select profiles, run `python deploy/select_profiles.py` locally. Check each listed name, employer, title and source in the local dashboard and confirm you have permission to share them. Run the command again with only chosen numeric IDs separated by spaces. Review the generated SQL and run it yourself in Supabase SQL Editor. The script never uploads data. Do not commit this SQL. Hide a profile by changing published to false in Supabase.
+
+The public Agent Monitor shows historical counts. Reviews, local search jobs, credentials, and private Excel exports remain on the local app. Public Find People searches published rows only.
+
 ## 1. Check eligibility before creating resources
 
 Use only [GitHub Free](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [Vercel Hobby](https://vercel.com/pricing), [Render Free](https://render.com/docs/free) in a free workspace and a [Supabase Free organization](https://supabase.com/docs/guides/platform/billing-on-supabase). Vercel Hobby requires personal, non-commercial use. Stop if this is for a business or commercial recruiting.

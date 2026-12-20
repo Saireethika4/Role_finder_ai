@@ -1,0 +1,33 @@
+{
+  "activity": {
+    "2026-12-16": {
+      "matched": 2,
+      "searches": 6
+    },
+    "2026-12-19": {
+      "matched": 1,
+      "searches": 1
+    },
+    "2026-12-20": {
+      "matched": 2,
+      "searches": 2
+    }
+  },
+  "asOf": "2026-12-20",
+  "stats": {
+    "coverage_pct": 55.6,
+    "identified_people": 80,
+    "not_found": 4,
+    "pending_reviews": 72,
+    "total_companies": 4,
+    "total_roles": 5,
+    "total_searches": 9,
+    "verified_matches": 5
+  },
+  "status": {
+    "needs_review": 72,
+    "not_found": 0,
+    "rejected": 3,
+    "verified": 5
+  }
+}

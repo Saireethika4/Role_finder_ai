@@ -53,6 +53,14 @@ def run():
         with db, db.cursor() as cur:
             cur.execute(Path("deploy/schema.sql").read_text())
             cur.execute("alter role finder_reader password %s", (password,))
+            from select_profiles import selected_sql
+            selected = dict(name="O'Brien", company_name="Example", actual_title="Tester",
+                            checked_date="2026-12-20", verification_status="verified", is_duplicate=False)
+            for _ in range(2):
+                cur.execute(selected_sql(selected))
+            cur.execute("select name from role_finder.published_people")
+            assert cur.fetchall() == [("O'Brien",)]
+            cur.execute("update role_finder.directory set published = false")
             cur.execute("""insert into role_finder.directory(name,company_name,actual_title,published)
                         values ('Demo Person','Example','Chief Technology Officer',true),
                                ('Private Person','Example','CTO',false)""")
@@ -73,14 +81,35 @@ def run():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="msedge", headless=True)
             page = browser.new_page(viewport={"width": 390, "height": 844})
+            import json
+            total = json.loads(Path("frontend/summary.json").read_text())["stats"]["identified_people"]
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(origin)
+            page.get_by_role("heading", name="Welcome to Role Finder AI").wait_for()
+            assert page.locator(".metrics").get_by_text(str(total), exact=True).count() >= 1
+            page.get_by_text("Demo Person").wait_for(timeout=10000)
+            assert not page.get_by_text("Private Person").count()
+            page.get_by_role("button", name="Find People", exact=True).last.click()
             page.get_by_label("Role", exact=True).fill("CTO")
-            page.get_by_role("button", name="Search").click()
+            page.get_by_role("button", name="Search", exact=True).click()
             page.get_by_text("Demo Person").wait_for(timeout=10000)
             assert page.locator("tbody tr").count() == 1
             page.get_by_label("Company", exact=True).fill("No match")
-            page.get_by_role("button", name="Search").click()
+            page.get_by_role("button", name="Search", exact=True).click()
             page.get_by_text("No matching profiles").wait_for(timeout=10000)
+            page.set_viewport_size({"width": 1900, "height": 945})
+            for title in ["Agent Monitor", "Search Results", "Review Queue", "Companies",
+                          "Analytics", "API & Integrations", "Settings", "Overview"]:
+                page.locator("nav button[title='" + title + "']").click()
+                expected = "Welcome to Role Finder AI" if title == "Overview" else title
+                page.locator("main h1").filter(has_text=expected).wait_for(timeout=4000)
+            page.locator(".recharts-area-curve").first.wait_for()
+            page.locator(".recharts-pie-sector").first.wait_for()
+            assert not errors, errors
+            if os.environ.get("PUBLIC_PREVIEW"):
+                page.wait_for_timeout(1500)
+                page.screenshot(path=os.environ["PUBLIC_PREVIEW"])
             for path in ["/credentials/gemini", "/agent/start", "/review/1", "/run"]:
                 assert page.request.post(endpoint + path).status == 404
             resp = page.request.get(endpoint + "/results", headers={"Origin": "https://other.example"})

@@ -29,11 +29,12 @@ import {
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/manrope/index.css";
 import "./styles.css";
-import { Overview, Analytics, Companies } from "./insights";
+import { Overview, Analytics, Companies, PublicAnalytics } from "./insights";
 import { Find, Monitor, Settings, Connections } from "./workspace";
 import { Results, Reviews } from "./people";
 import { request, Context, label, Empty } from "./shared";
 
+import { publicMode, initialDirectory, publicViews, loadDirectory } from "./directory";
 const pages = [
   "Overview",
   "Find People",
@@ -56,7 +57,7 @@ const icons = [
   Blocks,
   Settings2,
 ];
-const views = [
+const views = publicMode ? [Overview, ...publicViews(PublicAnalytics)] : [
   Overview,
   Find,
   Monitor,
@@ -76,7 +77,7 @@ const pageFromURL = () =>
   );
 function App() {
   const [page, setPage] = useState(pageFromURL),
-    [data, setData] = useState(null),
+    [data, setData] = useState(publicMode ? initialDirectory : null),
     [run, setRun] = useState({ stage: "Idle", tasks: [], log: [] }),
     [services, setServices] = useState(null);
   const [theme, themeSet] = useState(localStorage.theme || "dark"),
@@ -117,7 +118,7 @@ function App() {
   }
   async function refresh() {
     try {
-      setData(await request("/results"));
+      setData(publicMode ? await loadDirectory() : await request("/results"));
       O(true);
     } catch (e) {
       O(false);
@@ -132,7 +133,7 @@ function App() {
     }
   }
   useEffect(() => {
-    if (page !== 7) probes();
+    if (!publicMode && page !== 7) probes();
     function hash() {
       setPage(pageFromURL());
       pop("");
@@ -155,6 +156,7 @@ function App() {
     };
   }, []);
   useEffect(() => {
+    if (publicMode) return;
     let live = true,
       timeout;
     async function poll() {
@@ -183,11 +185,13 @@ function App() {
     };
   }, [page]);
   useEffect(() => {
+    if (publicMode) return;
     if (page === 7) probes();
     refresh();
     const id = setInterval(refresh, 1000 * (defaults.refresh || 30));
     return () => clearInterval(id);
   }, [page, defaults.refresh]);
+  useEffect(() => { if (publicMode) refresh(); }, []);
   const View = views[page],
     pending = data?.stats.pending_reviews || 0,
     errors = data?.jobs.filter((j) => j.status === "error").length || 0;
@@ -199,7 +203,7 @@ function App() {
       p.name,
     ]),
     ...(data?.companies || []).map((c) => [c.name, 5, c.name]),
-    ...new Set(data?.jobs.map((j) => j.role)),
+    ...new Set(data?.jobs.map((j) => j.role).filter(Boolean)),
   ]
     .map((x) => (typeof x === "string" ? [x, 3, x] : x))
     .filter(([name]) => name.toLowerCase().includes(query.toLowerCase()))
@@ -299,7 +303,7 @@ function App() {
             <span>
               Zero-cost mode
               <small>
-                {!services
+                {publicMode ? "Published data" : !services
                   ? "Checking providers"
                   : services.offline
                     ? "Offline"
@@ -313,7 +317,7 @@ function App() {
           <button className="profile" onClick={() => go(8)}>
             <div className="avatar">LW</div>
             <span>
-              Local workspace<small>Personal account</small>
+              {publicMode ? "Public dashboard" : "Local workspace"}<small>{publicMode ? "Read only" : "Personal account"}</small>
             </span>
             <ChevronsUpDown size={16} />
           </button>
@@ -368,7 +372,7 @@ function App() {
             </div>
             <button className="connect" onClick={() => go(7)}>
               <i className={"dot " + (!online ? "bad" : "")} />
-              {online ? "API connected" : "Reconnecting"}
+              {online ? "API connected" : publicMode ? "Check API" : "Reconnecting"}
             </button>
             <button
               className="icon"
@@ -412,14 +416,14 @@ function App() {
             )}
             {popup === "user" && (
               <div className="popup right">
-                <h3>Local workspace</h3>
+                <h3>{publicMode ? "Public dashboard" : "Local workspace"}</h3>
                 <button onClick={() => go(8)}>
                   Preferences
                   <Settings2 />
                 </button>
-                <a href="/docs" target="_blank" rel="noreferrer">
+                {!publicMode && <a href="/docs" target="_blank" rel="noreferrer">
                   API documentation <ArrowUpRight />
-                </a>
+                </a>}
               </div>
             )}
           </header>

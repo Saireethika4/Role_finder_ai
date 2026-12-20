@@ -39,6 +39,7 @@ import {
   date,
   unique,
 } from "./shared";
+import { Table } from "./directory";
 import { CandidateTable } from "./people";
 const colors = [
   "#9485ff",
@@ -118,12 +119,12 @@ function Bars({ title, rows, tone = colors[0], suffix = "" }) {
     </Panel>
   );
 }
-function Status({ people }) {
+function Status({ people, summary }) {
   const items = ["verified", "needs_review", "rejected", "not_found"].map(
     (s, i) => ({
       name: label(s),
       color: [colors[1], colors[2], colors[4], colors[3]][i],
-      value: people.filter(
+      value: summary ? summary.status[s] : people.filter(
         (p) =>
           (p.verification_status === "pending"
             ? "needs_review"
@@ -154,7 +155,7 @@ function Status({ people }) {
             </PieChart>
           </ResponsiveContainer>
           <div>
-            <strong>{people.length}</strong>
+            <strong>{summary ? summary.stats.identified_people : people.length}</strong>
             <span>People</span>
           </div>
         </div>
@@ -171,17 +172,17 @@ function Status({ people }) {
     </Panel>
   );
 }
-function History({ jobs }) {
+function History({ jobs, summary }) {
   const [days, setDays] = useState("7");
   const rows = Array.from({ length: +days }, (_, i) => {
-    const d = new Date();
+    const d = summary ? new Date(summary.asOf) : new Date();
     d.setUTCDate(d.getUTCDate() - days + 1 + i);
     const iso = d.toISOString().slice(0, 10),
       matches = jobs.filter((j) => j.updated_at?.startsWith(iso));
     return {
       name: date(iso).split(",")[0],
-      Searches: matches.length,
-      Matched: matches.filter((j) => j.status === "done").length,
+      Searches: summary ? summary.activity[iso]?.searches || 0 : matches.length,
+      Matched: summary ? summary.activity[iso]?.matched || 0 : matches.filter((j) => j.status === "done").length,
     };
   });
   return (
@@ -200,7 +201,7 @@ function History({ jobs }) {
         <i />
         Searches
         <i />
-        Matched <span>By latest update · UTC</span>
+        Matched <span>{summary ? "Through " + summary.asOf : "By latest update"} · UTC</span>
       </div>
       <ResponsiveContainer width="100%" height={184}>
         <AreaChart data={rows} margin={{ top: 10, right: 18, left: -22 }}>
@@ -277,7 +278,7 @@ function Distributions({ people }) {
 }
 export function Overview() {
   const {
-    data: { people, jobs, stats: s },
+    data: { people, jobs, stats: s, summary },
     go,
   } = useApp();
   return (
@@ -308,27 +309,42 @@ export function Overview() {
         ))}
       </div>
       <div className="wide">
-        <History jobs={jobs} />
-        <Status people={people} />
+        <History jobs={jobs} summary={summary} />
+        <Status people={people} summary={summary} />
       </div>
       <Panel
         title="Recent discoveries"
+        sub={summary && "Only selected profiles are public. Totals include private research."}
         action={
           <button className="textlink" onClick={() => go(3)}>
             View all results <ArrowRight />
           </button>
         }
       >
-        <CandidateTable
+        {summary ? <Table rows={people.slice(0, 5)} /> : <CandidateTable
           compact
           rows={[...people]
             .sort((a, b) => b.checked_date.localeCompare(a.checked_date))
             .slice(0, 5)}
-        />
+        />}
       </Panel>
-      <Distributions people={people} />
+      {!summary && <Distributions people={people} />}
     </>
   );
+}
+export function PublicAnalytics() {
+  const { data: { summary, jobs, people } } = useApp();
+  return <>
+    <Heading title="Analytics" sub={"Research summary through " + summary.asOf + " UTC"} />
+    <div className="wide">
+      <History jobs={jobs} summary={summary} />
+      <Status people={people} summary={summary} />
+    </div>
+    <div className="grid2">
+      <Bars title="Published profiles by company" rows={count(people, "company_name")} />
+      <Bars title="Published profiles by title" rows={count(people, "actual_title")} />
+    </div>
+  </>;
 }
 export function Analytics() {
   const { data } = useApp(),
